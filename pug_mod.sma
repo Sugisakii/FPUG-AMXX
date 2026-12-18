@@ -76,6 +76,8 @@ new g_pForceEndTime
 new g_iTimeToEnd
 new g_pHostname
 new g_szOriginalHostname[64]
+new Float:g_fFrozenAngles[33][3]
+new bool:g_bHasFrozenAngles[33]
 new TeamName:g_iForceEndTeam = TEAM_UNASSIGNED
 
 new Array:PugHooks[PUG_EVENTS]
@@ -562,19 +564,22 @@ SetPlayersFrozen(bool:freeze, bool:show_scores = false)
 		EnableHookChain(PreThink)
 		for(new i = 1 ; i <= g_iMaxPlayers ; i++)
 		{
+			g_bHasFrozenAngles[i] = false
 			if(!is_user_connected(i))
 			{
 				continue
 			}
 			if(is_user_alive(i))
 			{
+				get_entvar(i, var_v_angle, g_fFrozenAngles[i])
+				g_bHasFrozenAngles[i] = true
 				set_entvar(i, var_flags, get_entvar(i, var_flags) | FL_FROZEN)
+				set_entvar(i, var_angles, g_fFrozenAngles[i])
+				set_entvar(i, var_v_angle, g_fFrozenAngles[i])
+				set_entvar(i, var_fixangle, 1)
 				set_member(i, m_flNextAttack, 1.0)
 			}
-			if(show_scores)
-			{
-				client_cmd(i, "+showscores")
-			}
+			client_cmd(i, "+strafe%s", show_scores ? ";+showscores" : "")
 		}
 	}
 	else
@@ -583,6 +588,7 @@ SetPlayersFrozen(bool:freeze, bool:show_scores = false)
 		set_pcvar_num(g_pMaxSpeed, 320)
 		for(new i = 1 ; i <= g_iMaxPlayers ; i++)
 		{
+			g_bHasFrozenAngles[i] = false
 			if(!is_user_connected(i))
 			{
 				continue
@@ -592,12 +598,9 @@ SetPlayersFrozen(bool:freeze, bool:show_scores = false)
 			{
 				set_member(i, m_flNextAttack, 0.0)
 			}
+			client_cmd(i, "-strafe%s", g_bShowScoresWhileFrozen ? ";-showscores" : "")
 		}
-		if(g_bShowScoresWhileFrozen)
-		{
-			client_cmd(0, "-showscores")
-			g_bShowScoresWhileFrozen = false
-		}
+		g_bShowScoresWhileFrozen = false
 	}
 }
 
@@ -1153,11 +1156,19 @@ public OnPlayerThink(id)
 	{
 		if(is_user_alive(id))
 		{
+			if(!g_bHasFrozenAngles[id])
+			{
+				get_entvar(id, var_v_angle, g_fFrozenAngles[id])
+				g_bHasFrozenAngles[id] = true
+			}
 			new flags = get_entvar(id, var_flags)
 			if(!(flags & FL_FROZEN))
 			{
 				set_entvar(id, var_flags, flags | FL_FROZEN)
 			}
+			set_entvar(id, var_angles, g_fFrozenAngles[id])
+			set_entvar(id, var_v_angle, g_fFrozenAngles[id])
+			set_entvar(id, var_fixangle, 1)
 			set_member(id, m_flNextAttack, 1.0)
 			static item
 			item = get_member(id, m_pActiveItem)
